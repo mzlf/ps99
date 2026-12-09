@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: ps99-clan-bot
+    runtime: docker
+    plan: free
+    healthCheckPath: /ping
+    autoDeploy: true
+    envVars:
+      # --- secrets: enter these in the Render dashboard ---
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_APP_ID
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: DEFAULT_WEBHOOK_URL
+        sync: false
+      # --- settings ---
+      - key: GATEWAY            # outbound websocket to Discord; Interactions Endpoint URL must stay EMPTY
+        value: "1"
+      - key: NODE_NAME
+        value: render
+      - key: NODE_PRIORITY
+        value: "0"
+      - key: DATA_DIR
+        value: /app/data
+      - key: AUTO_REGISTER
+        value: "1"
+      - key: SELF_PING_EVERY
+        value: "600"
+      # RENDER_EXTERNAL_URL is injected by Render automatically (used for the self-ping)

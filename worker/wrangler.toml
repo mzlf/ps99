@@ -1,0 +1,12 @@
+name = "ps99-router"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# Ordered by preference. First = your laptop (via Cloudflare Tunnel), then the fallback host.
+NODES = "https://laptop.example.com,https://your-fallback.example.com"
+# Set the key as a var too (it is public) or: wrangler secret put DISCORD_PUBLIC_KEY
+DISCORD_PUBLIC_KEY = "PASTE_PUBLIC_KEY"
