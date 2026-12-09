@@ -23,6 +23,8 @@ class Names:
         self.pending: set[int] = set()
         self._s: aiohttp.ClientSession | None = None
         self._backoff_until = 0.0
+        self._fails = 0
+        self._retry_after = 0
 
     def want(self, uids):
         if not self.cfg.roblox_names:
@@ -36,12 +38,16 @@ class Names:
     async def _fetch(self, batch):
         """Try each endpoint in order; return the JSON of the first one that answers 200."""
         last = None
+        self._retry_after = 0
         for url in ROBLOX_ENDPOINTS:
             try:
                 async with self._s.post(url, data=jdumps({"userIds": batch, "excludeBannedUsers": False}),
                                         headers={"Content-Type": "application/json"}) as r:
                     if r.status == 200:
                         return jloads(await r.read())
+                    ra = r.headers.get("Retry-After", "")
+                    if ra.isdigit():
+                        self._retry_after = max(self._retry_after, int(ra))
                     last = RuntimeError(f"{url} -> {r.status}")
             except Exception as e:  # noqa: BLE001
                 last = e
@@ -65,12 +71,16 @@ class Names:
             for u in batch:  # banned/deleted: remember a placeholder so we stop asking
                 if u not in seen:
                     self.db.set_names([(u, f"User{u}", None)])
+            self._fails = 0
         except Exception as e:  # noqa: BLE001
-            log.warning("name lookup failed on all endpoints: %s", e)
+            self._fails += 1
+            delay = max(self._retry_after, min(120 * 2 ** (self._fails - 1), 1800))
+            (log.warning if self._fails <= 1 else log.info)(
+                "name lookup failed on all endpoints: %s; retrying in %ss", e, delay)
             self.pending.update(batch)
-            self._backoff_until = loop.time() + 120
-            return 120
-        return 1 if self.pending else 30
+            self._backoff_until = loop.time() + delay
+            return delay
+        return 5 if self.pending else 30
 
     async def close(self):
         if self._s and not self._s.closed:
